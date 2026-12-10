@@ -48,7 +48,7 @@ Bronze keeps the source data exactly as it arrived: every column is stored as te
 
 | Notebook | Source | Writes | Load pattern | In the daily Job? |
 | --- | --- | --- | --- | --- |
-| `ingest_boundaries` | Boundaries - Community Areas (`igwz-8jzy`) | `bronze.community_area_boundaries` | full load, overwrite | No, run by hand when the boundaries change (see [5. Orchestration](#-3-orchestration---databricks-workflows)) |
+| `ingest_boundaries` | Boundaries - Community Areas (`igwz-8jzy`) | `bronze.community_area_boundaries` | full load, overwrite | No, run by hand when the boundaries change (see [3. Orchestration](#-3-orchestration---databricks-workflows)) |
 | `ingest_iucr` | CPD IUCR Codes (`c7ck-438e`) | `bronze.iucr_codes` | full load, overwrite | Yes |
 | `ingest_crimes` | Crimes - 2001 to Present (`ijzp-q8t2`) | `bronze.crimes` (append-only) and `bronze.load_control` | incremental: rows with `updated_on` after the saved watermark, read in 30-day chunks | Yes |
 
@@ -115,7 +115,7 @@ Permissions are given to groups, not to people, so a person can join or leave wi
 
 ### 📊 5. Visualization - Tableau Public
 
-**[Open the dashboard on Tableau Public](https://public.tableau.com/views/DataSource_17959400783140/SalesDashboard?:language=en-GB&:sid=&:redirect=auth&:display_count=n&:origin=viz_share_link)** · data snapshot exported on **2026-12-10**
+**[Open the dashboard on Tableau Public](https://public.tableau.com/views/DataSource_17959400783140/SalesDashboard)** · data snapshot exported on **2026-12-10**
 
 The dashboard has two pages. Every chart compares **Year A with Year B**, both chosen by the viewer, so one pair of parameters drives the whole workbook.
 
@@ -143,8 +143,7 @@ Download the files from the volume and connect them in Tableau Public with **Rel
 
 **Choices made on purpose:**
 
-- Colours: Year A is grey and Year B is blue; an increase is orange and a decrease is blue-green, because red and green are hard to tell apart for many readers.
-- Because the current year is not complete, there is an option to compare only the months that exist in both years.
+- Colours: Year A is dark grey and Year B is light grey; an increase is blue and a decrease is orange, because red and green are hard to tell apart for many readers.
 - Arrest tracking (`arrest_flag` and the SCD Type 2 history) is **not** on the dashboard. Most of the arrest data is back-filled, so the arrest history is not reliable enough to chart.
 
 ## ⚠️ Known limitations 
@@ -152,5 +151,5 @@ Download the files from the volume and connect them in Tableau Public with **Rel
 - **Scope starts in 2015:** the first run reads rows whose `updated_on` is after 2015-01-01, so older incidents appear only if their record was updated later.
 - **Time to arrest** is reliable only for changes detected after the pipeline started, because earlier changes cannot be seen from the source API.
 - **The dashboard is a snapshot, not live:** Tableau Public cannot connect to Databricks, so the data is exported by hand and the export date is shown on the dashboard. The Gold tables can be newer than the dashboard.
-- **The newest year is incomplete,** so it looks smaller than it is unless the "only months in both years" option is on. Choosing 2015 also needs care because of the scope limit above.
+- **The newest year is incomplete,** so it looks smaller than it is. Choosing 2015 also needs care because of the scope limit above.
 - **Arrest tracking is out of scope** for the dashboard (see section 5).
