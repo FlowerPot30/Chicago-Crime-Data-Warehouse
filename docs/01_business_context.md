@@ -131,8 +131,8 @@ The dashboard has two pages. Every chart compares **Year A with Year B**, both c
 | 2 | Q4. Which months differ between the two years? | Line chart, one line per year over January-December |
 | | Q5. Which weekdays and hours differ? | Side-by-side bars for the 7 weekdays and lines for the 24 hours |
 
-![1st page dashboard](./docs/dash_board_1.png)
-![2nd page dashboard](./docs/dash_board_2.png)
+![1st page dashboard](./docs/dashboard_1.png)
+![2nd page dashboard](./docs/dashboard_2.png)
 
 **How the data gets from Gold to Tableau:** Tableau Public cannot connect to Databricks, so the notebook [`scripts/export/tableau_export`](./scripts/export/tableau_export.ipynb) writes the data into the Unity Catalog volume `chicago_crime.gold.tableau_exports`:
 
