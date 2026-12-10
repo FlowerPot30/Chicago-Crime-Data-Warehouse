@@ -42,7 +42,7 @@ This document designs the Gold Layer Star Schema following Ralph Kimball's 4-ste
 |`month_year`|string|derived from `month` + `year`|e.g. "2024-01", convenience column for monthly trend charts|
 |`quarter`|tinyint|derived from `month`|`CEIL(month/3)`|
 |`weekday`|string|derived from `full_date`|e.g. "Monday"..."Sunday"|
-|`day_in_week`|tinyint|derived from `full_date`|1-7, numeric companion to `weekday` so a chart axis sorts in calendar order instead of alphabetical order|
+|`day_in_week`|tinyint|derived from `full_date`|1-7 with **Sunday = 1 … Saturday = 7** (Spark `dayofweek`, so the week starts on Sunday), numeric companion to `weekday` so a chart axis sorts in calendar order instead of alphabetical order|
 |`is_weekend`|boolean|derived from `weekday`|`true` if Saturday or Sunday|
 |`is_first_day_of_week`|boolean|derived from `full_date`||
 |`is_last_day_of_week`|boolean|derived from `full_date`||
@@ -67,10 +67,10 @@ This document designs the Gold Layer Star Schema following Ralph Kimball's 4-ste
 |`location_key`|int|derived|Surrogate key|
 |`beat`|string|`beat` from `silver.crimes`||
 |`district`|string|`district` from `silver.crimes`|CPD encodes the district number as the first two digits of the beat code, so a beat normally belongs to exactly one district. **Exception:** old records of the districts closed in 2012 keep the old beat code but carry the new district (beat `13xx` with district `012`, `23xx` with `019`, `21xx` with `001`/`002`/`009`). Silver currently quarantines these rows (see `05_design_decisions.md`), so they are not in the dimension|
-|`district_name`|string|CPD's published district list|e.g. "1st District" = "Central" — looked up from CPD's own district reference, not present anywhere in the crime dataset itself|
+|`district_name`|string|CPD's published district list|e.g. "1st District" = "Central" — looked up from CPD's own district reference (22 districts, from home.chicagopolice.org/about/police-districts), not present anywhere in the crime dataset itself. The lookup matches on the district number without leading zeros. District 20 is named "Lincoln" as CPD calls it (chicago.gov calls it "Foster"). A code that is not in the list gets `UNKNOWN`|
 |`ward`|string|`ward` from `silver.crimes` (an `int` in Silver, cast to string here)||
 |`community_area`|string|`community_area` from `silver.crimes` (an `int` in Silver, cast to string here)||
-|`community_area_name`|string|`community` from `Boundaries - Community Areas`|Not present anywhere in the crime data itself — added via a lookup join on `community_area`|
+|`community_area_name`|string|`community` from `Boundaries - Community Areas`|Not present anywhere in the crime data itself — added via a left join on `community_area` to `gold.ref_community_area_boundaries`; a community area with no match gets `UNKNOWN`|
 
 > `latitude`/`longitude`/`x_coordinate`/`y_coordinate` are not here because raw coordinates are close to unique per incident — putting
 > them in a dimension would make `dim_location` balloon to nearly one row per fact row, defeating the point of having a dimension at all.
@@ -85,7 +85,7 @@ This document designs the Gold Layer Star Schema following Ralph Kimball's 4-ste
 |`block_hundred`|string|`block_hundred` from `silver.crimes`|e.g. "025XX"|
 |`direction`|string|`direction` from `silver.crimes`, mapped to a word in Gold|Silver stores the letter (`N`, `S`, `E`, `W`); Gold maps it to "North", "South", "East", "West"|
 |`street_name`|string|`street_name` from `silver.crimes`||
-|`street_type`|string|`street_type` from `silver.crimes`, mapped to its full name in Gold|Silver stores the standard USPS abbreviation (`AVE`, `ST`, ...); Gold maps it to "Avenue", "Street", ... with the same USPS list (`STREET_TYPE_NAMES` in `transform_crimes`)|
+|`street_type`|string|`street_type` from `silver.crimes`, mapped to its full name in Gold|Silver stores the standard USPS abbreviation (`AVE`, `ST`, ...); Gold maps it to "Avenue", "Street", ... with the same USPS list (`STREET_TYPE_NAMES` in `scripts/helpers`); an abbreviation that is not in the list gets `UNKNOWN`|
 
 ### 3.5 `dim_crime_type`
 
@@ -142,16 +142,15 @@ This document designs the Gold Layer Star Schema following Ralph Kimball's 4-ste
 |`crime_count`|tinyint|Additive Fact|Derived|Constant literal 1|
 |`updated_on`|timestamp|-|`updated_on` from `silver.crimes`|The version of the record: the Gold MERGE only replaces a row when the new `updated_on` is not older. It is the watermark of the Bronze load (the Silver load uses `_ingested_at` of Bronze). Not linked to `dim_date` — it's ETL/technical plumbing, not a business date|
 
-
 ### ‼️ Special Table: `ref_community_area_boundaries` (from `Boundaries - Community Areas` only)
 
 |Column|Type|Source|Notes|
 |---|---|---|---|
 |`community_area_code`|int|`area_numbe`|Canonical join key; the duplicate `area_num_1` field is dropped in Silver|
 |`community_area_name`|string|`community`||
-|`boundary_geometry`|string|`the_geom`|Kept as a raw string, not parsed into a native geometry type|
+|`boundary_geometry`|string|`the_geom`|Kept as a raw string (the GeoJSON geometry as JSON text), not parsed into a native geometry type. The export notebook wraps it into `community_areas.geojson` for the Tableau Public map|
 |`shape_area_sqft`|double|`shape_area`||
 |`shape_perimeter_ft`|double|`shape_len`||
 
 > This table exists purely to avoid that waste; it plays no role in the normal analytical join path (crime counts,
-> arrest rates, time trends never touch it) — its only consumer is the BI/map-rendering layer.
+> arrest rates, time trends never touch it) — its only consumers are the lookup of `community_area_name` in `dim_location` and the map in the Tableau Public dashboard (through the exported `community_areas.geojson`).
