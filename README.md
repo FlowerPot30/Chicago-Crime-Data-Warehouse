@@ -1,10 +1,10 @@
 # Chicago Crime Data Warehouse and Dashboard
 
-This project was built to practice real-world data engineering skills by designing and implementing a Data Warehouse using tools that are actively in demand in the industry — Databricks, Unity Catalog and Power BI
+This project was built to practice real-world data engineering skills by designing and implementing a Data Warehouse using tools that are actively in demand in the industry — Databricks, Unity Catalog and Tableau Public
 
 ## 📚 Project Overview
 
-This project starts from business questions about crime in Chicago, not from the tools. Using **Chicago Crime Data** and **Boundaries - Community Areas** sourced via the **Socrata Open Data API (SODA)** on the Chicago Data Portal, the pipeline ingests and transforms the data into a Data Warehouse, which is then used to answer those business questions through a Power BI dashboard.
+This project starts from business questions about crime in Chicago, not from the tools. Using **Chicago Crime Data** and **Boundaries - Community Areas** sourced via the **Socrata Open Data API (SODA)** on the Chicago Data Portal, the pipeline ingests and transforms the data into a Data Warehouse, which is then used to answer those business questions through a two-page **Tableau Public** dashboard that compares any two years (see [5. Visualization](#-5-visualization---tableau-public)).
 
 ## 📂 Table of Contents
 
@@ -12,7 +12,6 @@ This project starts from business questions about crime in Chicago, not from the
 -  [`02_Source Data Dictionary`](./docs/02_sources_data_dictionary.md)
 -  [`03_Star Schema Design`](./docs/03_star_schema_design.md)
 
-Documents on the data architecture, design decisions and component breakdown are planned but not written yet.
 
 ## 🕹️ Technology Used
 
@@ -23,8 +22,7 @@ Documents on the data architecture, design decisions and component breakdown are
 | Databricks (Notebook + Workflows) | Processes data with PySpark on serverless compute and orchestrates the daily Bronze -> Silver -> Gold run as one Job (schedule, task order, retries, failure email) |
 | Unity Catalog | Governance - groups, catalog/schema/table permissions, table comments and automatic lineage |
 | Entra ID / Managed Identity | Authentication between Databricks and ADLS (through the Access Connector) without using connection strings or keys |
-| GitHub Actions | *(planned)* Deploys notebook code to Databricks (lightweight CI/CD) |
-| Power BI | *(planned)* Dashboard that answers business questions using data from the Gold layer |
+| Tableau Public | Dashboard that answers the business questions with data exported from the Gold layer. Its limit: it cannot connect to Databricks, so the data is a snapshot (see [5. Visualization](#-5-visualization---tableau-public)) |
 
 ## ▶️ How to implement the project
 
@@ -46,11 +44,11 @@ Documents on the data architecture, design decisions and component breakdown are
 
 #### 🥉 Bronze  
 
-Bronze keeps the source data exactly as it arrived: every column is stored as text and nothing is cleaned. Run the notebooks is [`scripts/bronze/`](./scripts/bronze)
+Bronze keeps the source data exactly as it arrived: every column is stored as text and nothing is cleaned. The notebooks are in [`scripts/bronze/`](./scripts/bronze)
 
 | Notebook | Source | Writes | Load pattern | In the daily Job? |
 | --- | --- | --- | --- | --- |
-| `ingest_boundaries` | Boundaries - Community Areas (`igwz-8jzy`) | `bronze.community_area_boundaries` | full load, overwrite | No, run by hand when the boundaries change (see [5. Orchestration](#5-orchestration---databricks-workflows)) |
+| `ingest_boundaries` | Boundaries - Community Areas (`igwz-8jzy`) | `bronze.community_area_boundaries` | full load, overwrite | No, run by hand when the boundaries change (see [5. Orchestration](#-3-orchestration---databricks-workflows)) |
 | `ingest_iucr` | CPD IUCR Codes (`c7ck-438e`) | `bronze.iucr_codes` | full load, overwrite | Yes |
 | `ingest_crimes` | Crimes - 2001 to Present (`ijzp-q8t2`) | `bronze.crimes` (append-only) and `bronze.load_control` | incremental: rows with `updated_on` after the saved watermark, read in 30-day chunks | Yes |
 
@@ -90,9 +88,23 @@ Gold turns the checked rows of Silver into the star schema of [`03_Star Schema D
 
 ### 🎻 3. Orchestration - Databricks Workflows
 
-One Databricks Job, `chicago-crime-daily`, runs the pipeline once a day. It has five tasks. Each task is one notebook, runs on serverless compute and uses the notebook from the Git folder in the workspace.
+One Databricks Job, `chicago-crime-daily`, runs the pipeline once a day. It has five tasks. Each task is one notebook and runs on serverless compute.
 
 ![workflow](./docs/workflow.png)
+
+| Task | Notebook | Waits for |
+| --- | --- | --- |
+| `ingest_crimes` | `scripts/bronze/ingest_crimes` | - |
+| `ingest_iucr` | `scripts/bronze/ingest_iucr` | - |
+| `transform_iucr` | `scripts/silver/transform_iucr` | `ingest_iucr`, `ingest_crimes` |
+| `transform_crimes` | `scripts/silver/transform_crimes` | `transform_iucr`, `ingest_crimes` |
+| `load_crimes` | `scripts/gold/load_crimes` | `transform_crimes` |
+
+**Job settings:** one schedule per day, a failure email, retries on the two ingest tasks (they call the API, and `ingest_crimes` saves a checkpoint after every chunk, so a retry continues where it stopped), and *maximum concurrent runs = 1* so two runs can never move a watermark at the same time. Each layer moves its watermark forward only after its writes succeed, so a failed run can simply be run again.
+
+**Evidence that the incremental load works:** the first full run of the Job finished green in about 4-5 minutes. The second run, with no new data in the source, was also green: `load_crimes` ended with `[EXIT]: no Silver rows after the watermark` instead of reloading anything.
+
+![job run](./docs/job_run_success.png)
 
 ### 👨🏻‍⚖️ 4. Governance - Unity Catalog
 
@@ -103,8 +115,46 @@ Permissions are given to groups, not to people, so a person can join or leave wi
 | `data_engineers` | `USE CATALOG` | all privileges | all privileges | all privileges |
 | `analysts` | `USE CATALOG` | none | none | `USE SCHEMA` + `SELECT` |
 
+![lineage of fact_crime](./docs/lineage_fact_crime.png)
+
+### 📊 5. Visualization - Tableau Public
+
+**[Open the dashboard on Tableau Public](https://public.tableau.com/views/DataSource_17959400783140/SalesDashboard?:language=en-GB&:sid=&:redirect=auth&:display_count=n&:origin=viz_share_link)** · data snapshot exported on **2026-12-10**
+
+The dashboard has two pages. Every chart compares **Year A with Year B**, both chosen by the viewer, so one pair of parameters drives the whole workbook.
+
+| Page | Business question | Chart |
+| --- | --- | --- |
+| 1| Q1. How much did total crimes and the share of domestic cases change? | Two big numbers (BANs) and two KPI cards |
+| | Q2. Which crime types changed most? | Bar-in-bar for the top 10 types, with the % change at the end of each row |
+| | Q3. Which community areas changed most? | Filled map with a diverging colour, and bars for the 5 largest increases and decreases |
+| 2 | Q4. Which months differ between the two years? | Line chart, one line per year over January-December |
+| | Q5. Which weekdays and hours differ? | Side-by-side bars for the 7 weekdays and lines for the 24 hours |
+
+![1st page dashboard](./docs/dashboard_1.png)
+![2nd page dashboard](./docs/dashboard_2.png)
+
+**How the data gets from Gold to Tableau:** Tableau Public cannot connect to Databricks, so the notebook [`scripts/export/tableau_export`](./scripts/export/tableau_export.ipynb) writes the data into the Unity Catalog volume `chicago_crime.gold.tableau_exports`:
+
+| File | From | Note |
+| --- | --- | --- |
+| `fact_crime.csv` | `gold.fact_crime` | only incidents from 2015-01-01 |
+| `dim_date.csv` | `gold.dim_date` | only years from 2015 |
+| `dim_time.csv`, `dim_location.csv`, `dim_crime_type.csv`, `dim_arrest_status.csv` | the matching Gold tables | whole table |
+| `community_areas.geojson` | `gold.ref_community_area_boundaries` | the 77 community areas; the geometry stored in Gold is already GeoJSON, so the notebook only wraps it in a `FeatureCollection` |
+
+Download the files from the volume and connect them in Tableau Public with **Relationships**
+
+**Choices made on purpose:**
+
+- Colours: Year A is grey and Year B is blue; an increase is orange and a decrease is blue-green, because red and green are hard to tell apart for many readers.
+- Because the current year is not complete, there is an option to compare only the months that exist in both years.
+- Arrest tracking (`arrest_flag` and the SCD Type 2 history) is **not** on the dashboard. Most of the arrest data is back-filled, so the arrest history is not reliable enough to chart.
+
 ## ⚠️ Known limitations 
 
 - **Scope starts in 2015:** the first run reads rows whose `updated_on` is after 2015-01-01, so older incidents appear only if their record was updated later.
 - **Time to arrest** is reliable only for changes detected after the pipeline started, because earlier changes cannot be seen from the source API.
-
+- **The dashboard is a snapshot, not live:** Tableau Public cannot connect to Databricks, so the data is exported by hand and the export date is shown on the dashboard. The Gold tables can be newer than the dashboard.
+- **The newest year is incomplete,** so it looks smaller than it is unless the "only months in both years" option is on. Choosing 2015 also needs care because of the scope limit above.
+- **Arrest tracking is out of scope** for the dashboard (see section 5).
