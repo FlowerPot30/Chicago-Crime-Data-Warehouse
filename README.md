@@ -102,10 +102,6 @@ One Databricks Job, `chicago-crime-daily`, runs the pipeline once a day. It has 
 
 **Job settings:** one schedule per day, a failure email, retries on the two ingest tasks (they call the API, and `ingest_crimes` saves a checkpoint after every chunk, so a retry continues where it stopped), and *maximum concurrent runs = 1* so two runs can never move a watermark at the same time. Each layer moves its watermark forward only after its writes succeed, so a failed run can simply be run again.
 
-**Evidence that the incremental load works:** the first full run of the Job finished green in about 4-5 minutes. The second run, with no new data in the source, was also green: `load_crimes` ended with `[EXIT]: no Silver rows after the watermark` instead of reloading anything.
-
-![job run](./docs/job_run_success.png)
-
 ### 👨🏻‍⚖️ 4. Governance - Unity Catalog
 
 Permissions are given to groups, not to people, so a person can join or leave without changing any permission. The SQL is in [`scripts/governance/grants`](./scripts/governance/grants.ipynb).
