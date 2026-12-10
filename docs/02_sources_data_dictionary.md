@@ -64,7 +64,7 @@
 
 |#|Field Name (API)|Socrata Type|Description|Nullable|Notes/Common Issues|
 |---|---|---|---|---|---|
-| 1 | `the_geom` | MultiPolygon (WGS84 lat/long) | Polygon boundary of the area | PySpark has no native geometry type — a real spatial join needs an extra library like Apache Sedona. If you only need to draw the map in Power BI, you may not need to parse this in Databricks at all. |
+| 1 | `the_geom` | MultiPolygon (WGS84 lat/long) | Polygon boundary of the area | PySpark has no native geometry type — a real spatial join needs an extra library like Apache Sedona. This project keeps it as a raw GeoJSON string in `gold.ref_community_area_boundaries`, and the export notebook wraps it into a `.geojson` file for the Tableau Public map, so it is never parsed in Databricks. |
 | 2 | `community` | Text | Community area name (uppercase, e.g. `LOWER WEST SIDE`) | Used as the map label |
 | 3 | `area_numbe` (or `area_num_1`) | Number (or Text) | Community area number code | This is the join key against `community_area` in the crime table — but it's a Number on the crime side and Text here → needs a type cast before joining |
 | 4 | `shape_area` | Number | Area (in sq ft, Illinois State Plane) | Different CRS from `the_geom` (`the_geom` is WGS84 lat/long, but `shape_area`/`shape_len` are computed from the projected coordinate system) — watch the units if you ever compute area yourself |
@@ -73,7 +73,7 @@
 
 > **`Boundaries - Community Areas` is used for**
 >1. create `ref_community_area_boundaries` which is the table for joining with `dim_location` for getting `community_area_name` column
->2. create `community_areas.topojson` which is the table for Power BI Shape Map
+>2. create `community_areas.geojson` (by `scripts/export/tableau_export_csv`) which is the shape file for the Tableau Public filled map
 
 ## 🔢 3. IUCR Codes (reference data)
 
@@ -102,5 +102,3 @@
 > **`IUCR Codes` is used for**
 > 1. checking that every `iucr` of a crime exists
 > 2. checking that `primary_type` belongs to its `iucr`. The check compares against this table, not against the other rows of the batch
-
-
