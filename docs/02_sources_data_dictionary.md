@@ -73,7 +73,7 @@
 
 > **`Boundaries - Community Areas` is used for**
 >1. create `ref_community_area_boundaries` which is the table for joining with `dim_location` for getting `community_area_name` column
->2. create `community_areas.geojson` (by `scripts/export/tableau_export_csv`) which is the shape file for the Tableau Public filled map
+>2. create `community_areas.geojson` (by `scripts/export/tableau_export`) which is the shape file for the Tableau Public filled map
 
 ## 🔢 3. IUCR Codes (reference data)
 
