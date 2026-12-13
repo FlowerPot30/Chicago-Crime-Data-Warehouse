@@ -13,6 +13,10 @@ This project starts from business questions about crime in Chicago, not from the
 -  [`03_Star Schema Design`](./docs/03_star_schema_design.md)
 
 
+## 🏗️ Data Architecture
+
+![data architecture](./docs/data_architecture.png)
+
 ## 🕹️ Technology Used
 
 | Tool | Role in this project |
@@ -20,7 +24,7 @@ This project starts from business questions about crime in Chicago, not from the
 | Azure Key Vault | Securely stores the Socrata App Token; Databricks retrieves it via a Secret Scope |
 | Azure Data Lake Storage Gen2 | Stores data for every layer (Bronze/Silver/Gold) following the Medallion Architecture |
 | Databricks (Notebook + Workflows) | Processes data with PySpark on serverless compute and orchestrates the daily Bronze -> Silver -> Gold run as one Job (schedule, task order, retries, failure email) |
-| Unity Catalog | Governance - groups, catalog/schema/table permissions, table comments and automatic lineage |
+| Unity Catalog | Governance - groups, catalog/schema/table permissions and automatic lineage |
 | Entra ID / Managed Identity | Authentication between Databricks and ADLS (through the Access Connector) without using connection strings or keys |
 | Tableau Public | Dashboard that answers the business questions with data exported from the Gold layer. Its limit: it cannot connect to Databricks, so the data is a snapshot (see [5. Visualization](#-5-visualization---tableau-public)) |
 
