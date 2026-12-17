@@ -1,4 +1,4 @@
-# Chicago Crime Data Warehouse and Dashboard
+<img width="1015" height="677" alt="image" src="https://github.com/user-attachments/assets/675f8ec7-f346-4caf-a461-b90e52fd187f" /># Chicago Crime Data Warehouse and Dashboard
 
 This project was built to practice real-world data engineering skills by designing and implementing a Data Warehouse using tools that are actively in demand in the industry — Databricks, Unity Catalog and Tableau Public
 
@@ -119,7 +119,7 @@ Permissions are given to groups, not to people, so a person can join or leave wi
 
 ### 📊 5. Visualization - Tableau Public
 
-**[Open the dashboard on Tableau Public](https://public.tableau.com/views/DataSource_17959400783140/SalesDashboard)** · data snapshot exported on **2026-12-10**
+**[Open the dashboard on Tableau Public](https://public.tableau.com/views/ChicagoCrimeDashboard_17968770346110/1stDashboard)** · data snapshot exported on **2026-12-10**
 
 The dashboard has two pages. Every chart compares **Year A with Year B**, both chosen by the viewer, so one pair of parameters drives the whole workbook.
 
