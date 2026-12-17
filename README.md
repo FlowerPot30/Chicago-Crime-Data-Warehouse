@@ -1,4 +1,4 @@
-<img width="1015" height="677" alt="image" src="https://github.com/user-attachments/assets/675f8ec7-f346-4caf-a461-b90e52fd187f" /># Chicago Crime Data Warehouse and Dashboard
+# Chicago Crime Data Warehouse and Dashboard
 
 This project was built to practice real-world data engineering skills by designing and implementing a Data Warehouse using tools that are actively in demand in the industry — Databricks, Unity Catalog and Tableau Public
 
